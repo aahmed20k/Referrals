@@ -1154,6 +1154,7 @@
                        borderColor: PDFLib.rgb(0, 0, 0), borderWidth: 0.9 });
   }
 
+  var lastPdfUrl = null;
   function download() {
     var btn = $('go');
     btn.disabled = true;
@@ -1205,17 +1206,27 @@
         return doc.save();
       });
     }).then(function (bytes) {
+      // Keep the file available until the next download or until the page closes.
+      // Safari on iPhone and iPad opens the PDF after a delay, and freeing it early
+      // gives "WebKitBlobResource error 1".
+      if (lastPdfUrl) { try { URL.revokeObjectURL(lastPdfUrl); } catch (e) {} }
       var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      lastPdfUrl = url;
+      var name = form.code + '-referral-' + isoToday() + '.pdf';
       var a = el('a');
       a.href = url;
-      a.download = form.code + '-referral-' + isoToday() + '.pdf';
+      a.download = name;
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
 
       var box = el('div');
       var strong = el('strong', null, 'Downloaded. ');
       box.appendChild(strong);
-      box.appendChild(document.createTextNode('Print it, have the prescriber sign and date it by hand, and fax it with the attachments to ' + FAX + '.'));
+      box.appendChild(document.createTextNode('Print it, have the prescriber sign and date it by hand, and fax it with the attachments to ' + FAX + '. '));
+      var again = el('a', null, 'Open the PDF again');
+      again.href = url;
+      again.download = name;
+      again.style.fontWeight = '600';
+      box.appendChild(again);
       function list(title, items, tail) {
         if (!items.length) return;
         box.appendChild(el('br'));
